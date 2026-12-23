@@ -236,6 +236,6 @@ def worker_loop(stop: threading.Event) -> None:
                 list(pool.map(process_job, ids))
         except Exception:
             log.exception("dispatch tick failed")
-        wake.wait(0.5)
+        wake.wait(1.0)
         wake.clear()
     pool.shutdown(wait=False)

@@ -56,6 +56,7 @@ def main():
     ap.add_argument("--duration", type=int, default=60, help="seconds to spread order creation over")
     ap.add_argument("--capacity", type=int, default=2)
     ap.add_argument("--ping", type=float, default=5.0, help="seconds between rider pings")
+    ap.add_argument("--poll", type=float, default=1.0, help="seconds between rider offer checks")
     args = ap.parse_args()
     call = make_caller(args.base)
 
@@ -107,7 +108,7 @@ def main():
                 else:
                     with lock:
                         stats["accept_409"] += 1
-            time.sleep(0.5)
+            time.sleep(args.poll)
 
     threads = [threading.Thread(target=rider_loop, args=(r,), daemon=True) for r in riders]
     for t in threads:

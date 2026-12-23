@@ -1,3 +1,6 @@
+import time
+from dataclasses import dataclass
+
 import jwt
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -19,28 +22,51 @@ def get_db():
         db.close()
 
 
-def user_from_token(token: str, db: Session) -> User:
+@dataclass(frozen=True)
+class AuthUser:
+    """Small read-only copy of the logged in user, cached to save a DB query per request."""
+    id: str
+    role: str
+    name: str
+    email: str | None
+    lat: float | None
+    lng: float | None
+
+
+_CACHE: dict[str, tuple[float, AuthUser]] = {}
+_CACHE_SECONDS = 300
+
+
+def user_from_token(token: str, db: Session) -> AuthUser:
     try:
         data = decode_token(token)
     except jwt.PyJWTError:
         raise AppError(401, "unauthorized", "Invalid or expired token")
-    user = db.get(User, data["sub"])
+    uid = data["sub"]
+    hit = _CACHE.get(uid)
+    if hit is not None and time.monotonic() - hit[0] < _CACHE_SECONDS:
+        return hit[1]
+    user = db.get(User, uid)
     if user is None:
         raise AppError(401, "unauthorized", "User not found")
-    return user
+    cached = AuthUser(user.id, user.role, user.name, user.email, user.lat, user.lng)
+    if len(_CACHE) > 50000:
+        _CACHE.clear()
+    _CACHE[uid] = (time.monotonic(), cached)
+    return cached
 
 
 def current_user(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: Session = Depends(get_db),
-) -> User:
+) -> AuthUser:
     if creds is None:
         raise AppError(401, "unauthorized", "Missing bearer token")
     return user_from_token(creds.credentials, db)
 
 
 def require_roles(*roles: str):
-    def checker(user: User = Depends(current_user)) -> User:
+    def checker(user: AuthUser = Depends(current_user)) -> AuthUser:
         if user.role not in roles:
             raise AppError(403, "forbidden", "Your role cannot do this")
         return user
