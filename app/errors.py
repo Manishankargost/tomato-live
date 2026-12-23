@@ -8,6 +8,7 @@ CODES = {
     401: "unauthorized",
     403: "forbidden",
     404: "not_found",
+    405: "method_not_allowed",
     409: "conflict",
     422: "validation_error",
 }
@@ -50,4 +51,11 @@ def install_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=422,
             content=error_body("validation_error", "Invalid request", details),
+        )
+
+    @app.exception_handler(Exception)
+    async def unhandled(request: Request, exc: Exception):
+        return JSONResponse(
+            status_code=500,
+            content=error_body("internal_error", "Something went wrong"),
         )

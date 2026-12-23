@@ -19,20 +19,24 @@ def get_db():
         db.close()
 
 
-def current_user(
-    creds: HTTPAuthorizationCredentials | None = Depends(bearer),
-    db: Session = Depends(get_db),
-) -> User:
-    if creds is None:
-        raise AppError(401, "unauthorized", "Missing bearer token")
+def user_from_token(token: str, db: Session) -> User:
     try:
-        data = decode_token(creds.credentials)
+        data = decode_token(token)
     except jwt.PyJWTError:
         raise AppError(401, "unauthorized", "Invalid or expired token")
     user = db.get(User, data["sub"])
     if user is None:
         raise AppError(401, "unauthorized", "User not found")
     return user
+
+
+def current_user(
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    if creds is None:
+        raise AppError(401, "unauthorized", "Missing bearer token")
+    return user_from_token(creds.credentials, db)
 
 
 def require_roles(*roles: str):

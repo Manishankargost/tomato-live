@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.deps import get_db
-from app.models import User
+from app.models import User, now
 from app.security import create_token
 
 router = APIRouter(prefix="/api/eval", tags=["eval"])
@@ -17,9 +17,9 @@ class Near(BaseModel):
 
 
 class ActorsIn(BaseModel):
-    riders: int = Field(default=0, ge=0, le=500)
-    restaurants: int = Field(default=0, ge=0, le=500)
-    customers: int = Field(default=0, ge=0, le=500)
+    riders: int = Field(default=0, ge=0, le=1000)
+    restaurants: int = Field(default=0, ge=0, le=1000)
+    customers: int = Field(default=0, ge=0, le=2000)
     near: Near
     rider_capacity: int = Field(default=2, ge=1, le=10)
 
@@ -37,6 +37,7 @@ def make_users(db: Session, role: str, count: int, near: Near, capacity: int = 2
             lat=spread(near.lat),
             lng=spread(near.lng),
             capacity=capacity,
+            last_seen=now() if role == "rider" else None,
         )
         db.add(user)
         users.append(user)
